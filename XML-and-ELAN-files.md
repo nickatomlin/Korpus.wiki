@@ -53,3 +53,57 @@ When multiple elements of the same type exist, another option is to only select 
 echo ($xml->xpath("/ANNOTATION_DOCUMENT/TIME_ORDER/TIME_SLOT[@TIME_SLOT_ID='ts4']/@TIME_VALUE"))[0];
 ~~~~
 As expected, this outputs `47146`. More information can be found on [this Stack Exchange post](https://stackoverflow.com/questions/4835891/extract-value-of-attribute-node-via-xpath).
+
+## Searching the XML file
+This section is relevant to work on the concordance. Given a word in A'ingae, we can return all instances of it and the corresponding English sentences. Beware, this section _currently_ requires that tiers are named as **Transcription** and **Gloss** separately. This is case sensitive and should be fixed in a later update.
+
+To begin, load the file as above and select some word to search for in the ELAN file.
+~~~~
+$xml = simplexml_load_file('elan_files/Intro.eaf');
+$find_me = "canse'fa";
+~~~~
+Although this should eventually be extended to a multi-file search, it is for now limited to a single ELAN file with glossing tiers described above. Now that we have a word to search for, we will iterate over all A'ingae sentences and look for instances of that word:
+~~~~
+$sentence_list = ($xml->xpath("/ANNOTATION_DOCUMENT/TIER[@LINGUISTIC_TYPE_REF='Transcription']/ANNOTATION/ALIGNABLE_ANNOTATION"));
+foreach ($sentence_list as $transcription) {
+    $id = $transcription[ANNOTATION_ID];
+    $sentence = $transcription->ANNOTATION_VALUE;
+}
+~~~~
+### Finding sentences containing "________"
+Note that we also gather the `ANNOTATION_ID` so that we may find the corresponding `ANNOTATION_REF`, i.e., the ID of the corresponding English gloss for this sentence. Now, we can search for the given word and print the sentence if it contains the word we want:
+~~~~
+$sentence_list = ($xml->xpath("/ANNOTATION_DOCUMENT/TIER[@LINGUISTIC_TYPE_REF='Transcription']/ANNOTATION/ALIGNABLE_ANNOTATION"));
+foreach ($sentence_list as $transcription) {
+    $id = $transcription[ANNOTATION_ID];
+    $sentence = $transcription->ANNOTATION_VALUE;
+    $words = explode(" ", $sentence);
+    foreach ($words as $word) {
+        if (strtolower($find_me) == strtolower($word)) {
+            echo $sentence;
+            echo "<br/>";
+        }
+    }
+}
+~~~~
+### Finding a matching English gloss
+Finally, we can use the `$id` variable to find the corresponding gloss for the sentence in question. Simply use the XML XPath as discussed above to find the gloss with the corresponding `ANNOTATION_REF` attribute:
+~~~~
+$sentence_list = ($xml->xpath("/ANNOTATION_DOCUMENT/TIER[@LINGUISTIC_TYPE_REF='Transcription']/ANNOTATION/ALIGNABLE_ANNOTATION"));
+foreach ($sentence_list as $transcription) {
+    $id = $transcription[ANNOTATION_ID];
+    $sentence = $transcription->ANNOTATION_VALUE;
+    $words = explode(" ", $sentence);
+    foreach ($words as $word) {
+        if (strtolower($find_me) == strtolower($word)) {
+            echo $sentence;
+            echo "<br/>";
+            $gloss = ($xml->xpath("/ANNOTATION_DOCUMENT/TIER[@LINGUISTIC_TYPE_REF='Gloss']/ANNOTATION/REF_ANNOTATION[@ANNOTATION_REF='$id']/ANNOTATION_VALUE"))[0];
+            if ($gloss != null) {
+                echo $gloss;
+                echo "<br/><br/>";
+            }
+        }
+    }
+}
+~~~~
